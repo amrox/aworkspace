@@ -41,6 +41,8 @@ cd aworkspace
 go build .
 ```
 
+For a personal/dev install with [mise](https://mise.jdx.dev), use `mise run install`. It installs to `~/.local/bin` because mise points `GOBIN` at a folder for one Go version, and that folder goes away when Go is upgraded.
+
 ## Quick Start
 
 ```bash
