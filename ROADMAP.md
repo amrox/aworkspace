@@ -354,6 +354,7 @@ Goal: Get the basic workspace management working. Create, list, and manage works
   - **Support multiple different repos per workspace**
   - [ ] **Switch to the no-branch model** — worktree starts detached at the remote's default branch; remove the branch argument, `defaultBranchName` and `branch_prefix`; print the "no branch / start work" line. See "Branch model" in Design Notes.
 - [ ] **Orphan-commit check** — `archive` and `remove-repo` treat commits on no branch as dirty (confirm / `--force`); `show`/`status` flag them.
+- [ ] **Bug: `new` never writes the root `meta.toml`** — `CreateWorkspaceRoot` (`internal/workspace/workspace.go`) is only called from tests. On a fresh machine, `new` creates `~/Workspaces/<name>` with `MkdirAll` but never writes `~/Workspaces/.aworkspace/meta.toml`, so every later command that loads the workspace (`add-repo`, `show`, …) fails with `could not find workspace root metadata: open …/.aworkspace/meta.toml: no such file or directory`. Fix: `new` creates the root marker when it is missing (with `worktree_subdir` from config), plus a test that runs `new` then `add-repo` against an empty workspaces dir. Workaround: write `<workspaces>/.aworkspace/meta.toml` by hand with `worktree_subdir = "code"`. Related: "Worktree subdir scoping" in Design Notes, which makes the root a first-class entity.
 - [x] **`-C <path>` flag** — Override working directory for commands that depend on cwd (`show`, `add-repo`)
 - [x] **Basic tests** — Unit tests for workspace discovery, config loading, path handling
 
