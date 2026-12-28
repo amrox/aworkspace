@@ -38,7 +38,7 @@ var showCmd = &cobra.Command{
 			return err
 		}
 
-		worktreeMap, err := ws.WorktreesByRepo(*cfg)
+		worktreeMap, err := ws.WorktreeStatuses(*cfg)
 		if err != nil {
 			return err
 		}
@@ -50,7 +50,9 @@ var showCmd = &cobra.Command{
 			// TODO: sort keys
 			fmt.Fprintf(cmd.OutOrStdout(), "- %s: %s\n", name, rc.URL)
 
-			for _, wt := range worktreeMap[name] {
+			for _, st := range worktreeMap[name] {
+
+				wt := st.Worktree
 
 				relPath, err := filepath.Rel(wsCanon, wt.Path)
 				if err != nil {
@@ -59,10 +61,20 @@ var showCmd = &cobra.Command{
 
 				ref := wt.Branch
 				if ref == "" && len(wt.HEAD) >= 7 {
-					ref = wt.HEAD[:7] + " (detached))"
+					ref = wt.HEAD[:7] + " (detached)"
 				}
 
-				fmt.Fprintf(cmd.OutOrStdout(), "    - %s @ %s\n", relPath, ref)
+				statusLine := fmt.Sprintf("    - %s @ %s", relPath, ref)
+
+				if st.Orphans > 0 {
+					statusLine += fmt.Sprintf(" (%d orphaned commits)", st.Orphans)
+				}
+
+				if st.Dirty {
+					statusLine += " DIRTY"
+				}
+
+				fmt.Fprintf(cmd.OutOrStdout(), "%s\n", statusLine)
 			}
 		}
 
