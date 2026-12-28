@@ -1,8 +1,10 @@
 package workspace
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	giturls "github.com/whilp/git-urls"
@@ -137,14 +139,25 @@ func isWorktreeDirty(worktreePath string, config Config) (bool, error) {
 	return strings.TrimSpace(out) != "", nil
 }
 
+func countOrphanCommits(worktreePath string, config Config) (int, error) {
+	out, err := execGitCommand(config, "-C", worktreePath, "rev-list", "--count", "HEAD", "--not", "--branches", "--remotes", "--tags")
+	if err != nil {
+		return 0, err
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil {
+		return 0, fmt.Errorf("parsing orphan count: %w", err)
+	}
+	return n, nil
+}
+
 func hasOrphanCommits(worktreePath string, config Config) (bool, error) {
 
-	out, err := execGitCommand(config, "-C", worktreePath, "rev-list", "HEAD", "--not", "--branches", "--remotes", "--tags")
+	count, err := countOrphanCommits(worktreePath, config)
 	if err != nil {
 		return false, err
 	}
-
-	return strings.TrimSpace(out) != "", nil
+	return (count > 0), nil
 }
 
 func removeWorktree(bareRepoPath string, worktreePath string, force bool, config Config) error {

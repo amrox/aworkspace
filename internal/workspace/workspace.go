@@ -389,6 +389,43 @@ type Worktree struct {
 	Prunable bool
 }
 
+type WorktreeStatus struct {
+	Worktree
+	Dirty   bool
+	Orphans int // commits on no branch
+}
+
+func (ws *Workspace) WorktreeStatuses(config Config) (map[string][]WorktreeStatus, error) {
+	byRepo, err := ws.WorktreesByRepo(config)
+	if err != nil {
+		return nil, err
+	}
+
+	statuses := make(map[string][]WorktreeStatus, len(byRepo))
+	for name, wts := range byRepo {
+		statuses[name] = nil
+		for _, wt := range wts {
+			dirty, err := isWorktreeDirty(wt.Path, config)
+			if err != nil {
+				return nil, err
+			}
+
+			orphans, err := countOrphanCommits(wt.Path, config)
+			if err != nil {
+				return nil, err
+			}
+
+			statuses[name] = append(statuses[name], WorktreeStatus{
+				Worktree: wt,
+				Dirty:    dirty,
+				Orphans:  orphans,
+			})
+		}
+	}
+	return statuses, nil
+
+}
+
 func parseWorktreeList(out string) []Worktree {
 
 	// EXAMPLE:
