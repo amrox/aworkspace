@@ -338,6 +338,19 @@ Possibly a flag, with the default branch as the default.
 
 Goal: Get the basic workspace management working. Create, list, and manage workspaces with multiple repos.
 
+### Release status (reviewed 2026-12-29)
+
+The main flow works end to end (`new`, `add-repo`, `show`, `list`, `remove-repo`, `archive`) once the root `meta.toml` exists.
+
+**Blockers:**
+
+1. `new` never writes the root `meta.toml`, so a fresh machine cannot get past `new`.
+2. `list` warns about `_archive/` on every run after the first archive.
+
+**Polish:** the "Release polish" items below, and the `add-repo` message for a remote with no commits.
+
+**Proposed scope (not decided):** keep the format version stamp in 0.1, since older binaries can only refuse a newer format if the check ships from the start. Move checkout roles, the `remove-repo` extra-worktree warning and foreign-worktree visibility to 0.2.
+
 ### Must Have
 
 - [x] **Core data types** — `Workspace`, `Repo`, `Config` structs in `internal/workspace/`
@@ -352,9 +365,16 @@ Goal: Get the basic workspace management working. Create, list, and manage works
   - Handle bare clone creation
   - Update `.aworkspace.toml` with repo metadata
   - **Support multiple different repos per workspace**
-  - [ ] **Switch to the no-branch model** — worktree starts detached at the remote's default branch; remove the branch argument, `defaultBranchName` and `branch_prefix`; print the "no branch / start work" line. See "Branch model" in Design Notes.
-- [ ] **Orphan-commit check** — `archive` and `remove-repo` treat commits on no branch as dirty (confirm / `--force`); `show`/`status` flag them.
+  - [x] **Switch to the no-branch model** — worktree starts detached at the remote's default branch; the branch argument, `defaultBranchName` and `branch_prefix` are gone.
+  - [ ] **Print the "no branch / start work" line** — `add-repo` only reports where the worktree is detached; it doesn't name the next step. See "Branch model" in Design Notes.
+- [x] **Orphan-commit check** — `archive` and `remove-repo` treat commits on no branch as dirty (`--force` to discard); `show` flags them.
 - [ ] **Bug: `new` never writes the root `meta.toml`** — `CreateWorkspaceRoot` (`internal/workspace/workspace.go`) is only called from tests. On a fresh machine, `new` creates `~/Workspaces/<name>` with `MkdirAll` but never writes `~/Workspaces/.aworkspace/meta.toml`, so every later command that loads the workspace (`add-repo`, `show`, …) fails with `could not find workspace root metadata: open …/.aworkspace/meta.toml: no such file or directory`. Fix: `new` creates the root marker when it is missing (with `worktree_subdir` from config), plus a test that runs `new` then `add-repo` against an empty workspaces dir. Workaround: write `<workspaces>/.aworkspace/meta.toml` by hand with `worktree_subdir = "code"`. Related: "Worktree subdir scoping" in Design Notes, which makes the root a first-class entity.
+- [ ] **Bug: `list` warns about `_archive/`** — `existingWorkspaceNames` (`internal/workspace/workspace.go`) skips only dot-directories, so once anything is archived, every `list` prints `Could not load workspace at …/_archive`. Fix: skip `archiveDirName`, plus a test that archives and then lists.
+- [ ] **Release polish**
+  - [ ] Root `--help` text is still the "yada yada yada" placeholder
+  - [ ] No `--version` flag
+  - [ ] `archive`'s dirty and orphan-commit warnings lack a trailing newline, so the next message runs onto the same line
+  - [ ] Tag the first release (the repo has no tags yet)
 - [x] **`-C <path>` flag** — Override working directory for commands that depend on cwd (`show`, `add-repo`)
 - [x] **Basic tests** — Unit tests for workspace discovery, config loading, path handling
 
@@ -363,13 +383,13 @@ Goal: Get the basic workspace management working. Create, list, and manage works
 - [x] **`aworkspace cd <name>`** — Output path for shell integration
 - [x] **`aworkspace init <shell>`** — Shell integration setup (emits shell wrapper for `cd`)
 - [x] **Tab completion for `aworkspace cd`** — Complete workspace names; critical for usability of `cd`
-- [x] **`aworkspace archive [workspace]`** — Safe-by-default archive (detach worktrees, keep the record, move to `_archive/`). Dirty (uncommitted/untracked) worktrees need `--force`/confirm; clean ones go through silently. No tool-provided destroyer in 0.1 — manual `rm -rf _archive/<name>` is the recourse. See "Workspace Lifecycle" above.
+- [x] **`aworkspace archive [workspace]`** — Safe-by-default archive (detach worktrees, keep the record, move to `_archive/`). Dirty (uncommitted/untracked) worktrees need `--force`; clean ones go through silently. No tool-provided destroyer in 0.1 — manual `rm -rf _archive/<name>` is the recourse. See "Workspace Lifecycle" above.
 - [x] **`aworkspace remove-repo <repo>`** — Inverse of `add-repo`: detach the repo's worktree, drop it from `.aworkspace.toml`. Dirty worktree needs `--force`. Refuses when cwd is at/under the worktree (guard parity with `archive`). Keeps the branch in the bare.
   - Branch cleanup: **decided — none.** The tool never deletes branches (see "Branch model").
 - [x] **Extra-worktree safety (archive)** — `archive` discovers owned worktrees bare-driven (`git -C <bare> worktree list`, filtered to this workspace), so primaries *and* agent-created extras on our bares get the dirty + orphan-commit gate and `git worktree remove` (replaces `rm -rf code/`); kill switch dropped. Foreign worktrees excluded for free (not on our bares), ride into the archive untouched. See "Extra worktrees" and "archive: dirty detection" in Design Notes.
 - [ ] **`remove-repo` warns on extra worktrees** — when the repo has extra worktrees on its bare, list them (reuses `WorktreesByRepo`). Still removes the primary only. See "Extra worktrees" in Design Notes.
 - [ ] **Foreign-worktree visibility** (deferred) — filesystem walk to detect worktrees *not* on our bares; emit archive-time warning (move breaks their registration, `git worktree repair` recovers) and a `doctor` report. Visibility only — foreign handling is already correct without it.
-- [ ] **Worktree guidance in generated `CLAUDE.md`** — location (`code/<repo>--<task>`), always on a branch, creator cleans up.
+- [x] **Worktree guidance in generated `CLAUDE.md`** — location (`code/<repo>--<task>`), always on a branch, creator cleans up.
 - [ ] **Checkout roles** — advisory `role` field per repo (`edit` default, `reference`), surfaced to agents via the generated `CLAUDE.md`. No mechanical effect. See "Checkout roles" in Design Notes.
 - [ ] **Format version stamp** — `schema = 1` in root `meta.toml` and each `.aworkspace.toml` (missing = 1); refuse a schema newer than the binary with one clear message; `list` checks root metadata once instead of warning per workspace. See "Format versioning" in Design Notes.
 - [ ] **Better error messages** — User-friendly errors with suggestions
@@ -408,8 +428,9 @@ Goal: Get the basic workspace management working. Create, list, and manage works
 - [ ] Better git URL parsing (support all formats)
 - [ ] Homebrew formula
 - [ ] **Rich `list` output** — flexible formatting like `ls -l`
-  - `-l, --long` — detailed format (status, repo count, branches, last modified)
-  - `-1` — single column (name only, one per line)
+  - [x] `-l, --long` — name, repo count, path; JSON via `-o json`
+  - `-l` additions: status, branches, last modified
+  - [x] Single column (name only, one per line) — the default output, so no `-1` flag needed
   - `--format <template>` — custom output format
   - Sortable fields (name, created, modified, status)
   - Filter by status or other attributes

@@ -61,6 +61,15 @@ aworkspace list
 aworkspace show
 ```
 
+### Known issue: first run on a new machine
+
+`aworkspace new` does not yet create the workspace root's metadata file, so later commands fail with `could not find workspace root metadata`. Until that is fixed, create it once by hand (adjust the path if you changed `workspaces_dir`):
+
+```bash
+mkdir -p ~/Workspaces/.aworkspace
+echo 'worktree_subdir = "code"' > ~/Workspaces/.aworkspace/meta.toml
+```
+
 ## Global Options
 
 - `-v, --verbose` — Show detailed output including git subprocess output
@@ -117,6 +126,32 @@ aworkspace add-repo https://github.com/user/repo.git
 
 - `-C, --dir <path>` — Run as if started in this directory
 
+### `aworkspace remove-repo <repo>`
+
+Remove a repository from the current workspace, by name. Removes its worktree and drops it from `.aworkspace.toml`. The bare repo and all its branches are kept.
+
+Refuses if your shell's cwd is at or under the worktree, or if the worktree has uncommitted or untracked changes, or commits on no branch.
+
+**Options:**
+
+- `-C, --dir <path>` — Run as if started in this directory
+- `-f, --force` — Remove anyway, discarding that work
+
+### `aworkspace archive <workspace>`
+
+Archive a workspace (safe by default): detaches its worktrees, keeps the record (`.aworkspace.toml`, `WORKSPACE.md`, notes), and moves it to `_archive/<name>@<date>/` (e.g. `_archive/my-feature@2026-06-30/`). Never deletes shared content — the bare repos stay intact.
+
+Requires the workspace name — it does not infer from the current directory. Refuses if your shell's cwd is at or under the target workspace (`cd` out first), so archiving never moves the directory out from under you.
+
+Also refuses if any worktree has **uncommitted or untracked** changes, or **commits on no branch**, since that work exists nowhere else. Commits reachable from a branch, tag, or remote are preserved in the bare repo. There is no interactive prompt; `--force` is the confirmation.
+
+**Options:**
+
+- `-C, --dir <path>` — Run as if started in this directory
+- `-f, --force` — Archive anyway, discarding that work
+
+To delete an archived workspace, remove its folder directly (`rm -rf _archive/<name>@<date>`) — it's a plain folder. A tool-provided destroyer command is planned for a later release.
+
 ### `aworkspace init <shell>`
 
 Output shell integration code. Add to your shell profile to enable the `cd` subcommand:
@@ -139,24 +174,6 @@ aworkspace cd my-feature    # cd to ~/Workspaces/my-feature
 ### PLANNED: `aworkspace new --from <workspace>`
 
 Clone an existing workspace
-
-### PLANNED: `aworkspace list -l`
-
-Detailed list format (repo count, worktrees, etc).
-
-### PLANNED: `aworkspace archive <workspace>`
-
-Archive a workspace (safe by default): detaches its worktrees, keeps the record (`.aworkspace.toml`, `WORKSPACE.md`, notes), and moves it to `_archive/<name>@<date>/` (e.g. `_archive/my-feature@2026-06-30/`). Never deletes shared content — the bare repos stay intact for later rehydrate.
-
-Requires the workspace name — it does not infer from the current directory. Refuses if your shell's cwd is at or under the target workspace (`cd` out first), so archiving never moves the directory out from under you.
-
-**Options:**
-
-- `--force` — skip confirmation.
-
-A clean worktree archives with no prompt. A worktree with **uncommitted or untracked** changes — or **commits on no branch** — archives only after confirmation (or `--force`), since that work is reachable from no ref and exists nowhere else. Commits reachable from a branch, tag, or remote are preserved in the bare repo.
-
-To actually delete an archived workspace, remove its folder directly (`rm -rf _archive/<name>@<date>`) — it's a plain folder. A tool-provided destroyer command is planned for a later release.
 
 ### PLANNED: `aworkspace prune`
 
@@ -212,7 +229,7 @@ aworkspace add-repo work:gitlab-runners  # -> git@gitlab.company.com:team-infra/
 
 Worktrees start **detached** at each repo's default branch — aworkspace creates no branch. Git allows a branch to be checked out in only one worktree, and all workspaces share one bare repo per remote, so a starting point many workspaces can share must be detached.
 
-Create a branch yourself when you're ready (`git switch -c <name>`). `archive` and `remove-repo` treat commits on no branch as unsafe — they're reachable from no ref and would be lost — so they require confirmation or `--force`.
+Create a branch yourself when you're ready (`git switch -c <name>`). `archive` and `remove-repo` treat commits on no branch as unsafe — they're reachable from no ref and would be lost — so they refuse unless you pass `--force`.
 
 ## Workspace Structure
 
