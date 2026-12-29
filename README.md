@@ -77,11 +77,21 @@ List all workspaces (one name per line).
 
 ### `aworkspace show`
 
-Show details about a workspace (repos and their URLs). Infers workspace from current directory.
+Show the current workspace and a status table of its repos and worktrees. The
+table includes paths, refs, and local changes or orphan commits. On a narrow
+terminal, worktree details are stacked under each repo. Text uses color on a
+supported terminal, with a plain layout for redirected output. Auto color
+honors a nonempty `NO_COLOR` and `TERM=dumb`.
 
 **Options:**
 
 - `-C, --dir <path>` — Run as if started in this directory
+- `-o, --output <text|json>` — Output format (default: `text`)
+- `--color <auto|always|never>` — Color for text output (default: `auto`)
+
+JSON provides a `workspace` object and a `repos` array with configured URLs and
+worktrees. Worktree paths are relative to the workspace. Commit IDs are full,
+`branch` is `null` for a detached checkout, and empty lists are `[]`.
 
 ### `aworkspace add-repo <url>`
 
