@@ -73,7 +73,17 @@ Create a new workspace. Creates the directory structure and initializes `.aworks
 
 ### `aworkspace list`
 
-List all workspaces (one name per line).
+List workspaces in the configured workspace root, one name per line. Use
+`-l` for a table of workspace names, configured repo counts, and paths. An
+asterisk marks the current workspace. Long output uses the same automatic color
+and narrow-terminal fallback as `show`.
+
+- `-l, --long` — Show paths and configured repo counts
+- `-o, --output <text|json>` — Output format (default: `text`)
+- `--color <auto|always|never>` — Color for long output (default: `auto`)
+
+JSON returns an array of workspaces ordered by name, with `name`, absolute
+`path`, and `repo_count` in each entry. An empty list is `[]`.
 
 ### `aworkspace show`
 

@@ -1,8 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
-	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -17,18 +15,13 @@ func init() {
 }
 
 func newShowCommand() *cobra.Command {
-	var format, color string
+	var flags outputFlags
 	cmd := &cobra.Command{
 		Use:   "show",
 		Short: "Show current workspace info",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if format != "text" && format != "json" {
-				return fmt.Errorf("invalid output format %q (want text or json)", format)
-			}
-			switch color {
-			case "auto", "always", "never":
-			default:
-				return fmt.Errorf("invalid color mode %q (want auto, always or never)", color)
+			if err := flags.validate(); err != nil {
+				return err
 			}
 			startDir, err := getStartDir(cmd)
 			if err != nil {
@@ -40,17 +33,14 @@ func newShowCommand() *cobra.Command {
 			}
 
 			out := cmd.OutOrStdout()
-			if format == "json" {
-				encoder := json.NewEncoder(out)
-				encoder.SetIndent("", "  ")
-				return encoder.Encode(report)
+			if flags.format == "json" {
+				return writeJSON(out, report)
 			}
-			return writeShowText(out, report, showTerminalOptions(out, color))
+			return writeShowText(out, report, terminalOptions(out, flags.color))
 		},
 	}
 	addDirFlag(cmd)
-	cmd.Flags().StringVarP(&format, "output", "o", "text", "output format (text or json)")
-	cmd.Flags().StringVar(&color, "color", "auto", "color output (auto, always or never)")
+	flags.register(cmd)
 	return cmd
 }
 
