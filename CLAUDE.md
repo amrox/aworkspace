@@ -15,7 +15,7 @@ Go CLI for lightweight workspace management — creating and managing directorie
 ## Conventions
 
 - Primary noun is **workspace** (not "project")
-- Default branch = the (slugified) workspace name, no prefix (local name = remote name); `branch_prefix` is optional, default empty
+- aworkspace does not manage branches: worktrees start detached at the remote's default branch, and the user or agent creates branches (see "Branch model" in `ROADMAP.md`)
 - Config file: `~/.config/aworkspace/config.toml`
 - Workspace marker: `.aworkspace.toml`
 - See `ROADMAP.md` for milestones and design decisions
