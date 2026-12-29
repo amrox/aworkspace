@@ -20,7 +20,7 @@ func newShowCommand() *cobra.Command {
 	var format, color string
 	cmd := &cobra.Command{
 		Use:   "show",
-		Short: "Show current workspace info",
+		Short: "Show the current workspace's repos, worktrees, and local changes",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if format != "text" && format != "json" {
 				return fmt.Errorf("invalid output format %q (want text or json)", format)
