@@ -355,6 +355,28 @@ func TestListWorkspaces(t *testing.T) {
 			t.Errorf("expected 0 workspaces, got %d", len(list))
 		}
 	})
+
+	t.Run("skips _archive directory", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		parentDir := filepath.Join(tmpDir, "Workspaces")
+		config := DefaultConfig()
+		config.WorkspacesDir = parentDir
+
+		setupWorkspaceRoot(t, parentDir, config)
+
+		// simulate a prior archive run
+		archDir := filepath.Join(parentDir, archiveDirName, "ws1@2026-01-01")
+		os.MkdirAll(archDir, 0755)
+		os.WriteFile(filepath.Join(archDir, workspaceMetaFile), []byte{}, 0644)
+
+		list, err := ListWorkspaces(config)
+		if err != nil {
+			t.Fatalf("ListWorkspaces expected no error, got %v", err)
+		}
+		if len(list) != 0 {
+			t.Errorf("expected 0 workspaces (archive must be skipped), got %d", len(list))
+		}
+	})
 }
 
 func TestCreateWorkspaceCreatesRootMeta(t *testing.T) {
