@@ -46,13 +46,13 @@ func TestShowWithDirFlag(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(out, "test-ws") {
-			t.Fatalf("workspace name missing from output: %s", out)
+		if !strings.Contains(out, "test-ws") || strings.Contains(out, "\x1b") {
+			t.Fatalf("expected plain workspace output: %q", out)
 		}
 	})
 
-	t.Run("empty JSON", func(t *testing.T) {
-		out, err := runShow(t, config, "-C", ws.Path, "-o", "json")
+	t.Run("empty JSON ignores color", func(t *testing.T) {
+		out, err := runShow(t, config, "-C", ws.Path, "-o", "json", "--color", "always")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,6 +94,16 @@ func TestShowWithDirFlag(t *testing.T) {
 			if repo.URL != "https://example.com/owner/"+repo.Name+".git" {
 				t.Fatalf("unexpected URL for %s: %s", repo.Name, repo.URL)
 			}
+		}
+	})
+
+	t.Run("forced color", func(t *testing.T) {
+		out, err := runShow(t, config, "-C", ws.Path, "--color", "always")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, "\x1b") {
+			t.Fatalf("expected color even when the output is redirected: %q", out)
 		}
 	})
 

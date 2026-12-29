@@ -3,7 +3,6 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -18,13 +17,18 @@ func init() {
 }
 
 func newShowCommand() *cobra.Command {
-	var format string
+	var format, color string
 	cmd := &cobra.Command{
 		Use:   "show",
 		Short: "Show current workspace info",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if format != "text" && format != "json" {
 				return fmt.Errorf("invalid output format %q (want text or json)", format)
+			}
+			switch color {
+			case "auto", "always", "never":
+			default:
+				return fmt.Errorf("invalid color mode %q (want auto, always or never)", color)
 			}
 			startDir, err := getStartDir(cmd)
 			if err != nil {
@@ -41,11 +45,12 @@ func newShowCommand() *cobra.Command {
 				encoder.SetIndent("", "  ")
 				return encoder.Encode(report)
 			}
-			return writeShowText(out, report)
+			return writeShowText(out, report, showTerminalOptions(out, color))
 		},
 	}
 	addDirFlag(cmd)
 	cmd.Flags().StringVarP(&format, "output", "o", "text", "output format (text or json)")
+	cmd.Flags().StringVar(&color, "color", "auto", "color output (auto, always or never)")
 	return cmd
 }
 
@@ -130,32 +135,4 @@ func collectShowReport(startDir string, config workspace.Config) (showReport, er
 		report.Repos = append(report.Repos, repo)
 	}
 	return report, nil
-}
-
-func writeShowText(out io.Writer, report showReport) error {
-	var text strings.Builder
-	fmt.Fprintf(&text, "Workspace Name: %s\n", report.Workspace.Name)
-	fmt.Fprintf(&text, "Workspace Path: %s\n", report.Workspace.Path)
-	fmt.Fprintln(&text, "Repos:")
-	for _, repo := range report.Repos {
-		fmt.Fprintf(&text, "- %s: %s\n", repo.Name, repo.URL)
-		for _, wt := range repo.Worktrees {
-			ref := ""
-			if wt.Branch != nil {
-				ref = *wt.Branch
-			} else if len(wt.Head) >= 7 {
-				ref = wt.Head[:7] + " (detached)"
-			}
-			fmt.Fprintf(&text, "    - %s @ %s", wt.Path, ref)
-			if wt.OrphanCommits > 0 {
-				fmt.Fprintf(&text, " (%d orphaned commits)", wt.OrphanCommits)
-			}
-			if wt.Dirty {
-				fmt.Fprint(&text, " DIRTY")
-			}
-			fmt.Fprintln(&text)
-		}
-	}
-	_, err := io.WriteString(out, text.String())
-	return err
 }
