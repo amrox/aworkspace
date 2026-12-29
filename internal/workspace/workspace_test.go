@@ -356,3 +356,42 @@ func TestListWorkspaces(t *testing.T) {
 		}
 	})
 }
+
+func TestCreateWorkspaceCreatesRootMeta(t *testing.T) {
+	t.Run("creates root meta.toml when missing", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		config := DefaultConfig()
+		config.WorkspacesDir = filepath.Join(tmpDir, "Workspaces")
+
+		// WorkspacesDir does not exist yet — no root meta
+		_, err := CreateWorkspace("myws", config)
+		if err != nil {
+			t.Fatalf("CreateWorkspace on fresh dir returned error: %v", err)
+		}
+
+		metaPath := filepath.Join(config.WorkspacesDir, workspaceRootMetaDirName, workspaceRootMetaFile)
+		if _, err := os.Stat(metaPath); err != nil {
+			t.Errorf("expected root meta.toml to exist at %v, got: %v", metaPath, err)
+		}
+	})
+
+	t.Run("does not overwrite existing root meta.toml", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		config := DefaultConfig()
+		config.WorkspacesDir = filepath.Join(tmpDir, "Workspaces")
+
+		setupWorkspaceRoot(t, config.WorkspacesDir, config)
+
+		metaPath := filepath.Join(config.WorkspacesDir, workspaceRootMetaDirName, workspaceRootMetaFile)
+		original, _ := os.ReadFile(metaPath)
+
+		if _, err := CreateWorkspace("myws", config); err != nil {
+			t.Fatalf("CreateWorkspace returned error: %v", err)
+		}
+
+		after, _ := os.ReadFile(metaPath)
+		if string(original) != string(after) {
+			t.Errorf("root meta.toml was modified by CreateWorkspace")
+		}
+	})
+}

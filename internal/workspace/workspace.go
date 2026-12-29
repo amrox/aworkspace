@@ -70,6 +70,20 @@ func ensureArchiveDir(config Config) (string, error) {
 	return d, nil
 }
 
+// ensureWorkspaceRoot writes the root meta.toml if it does not already exist.
+// Safe to call on a non-empty WorkspacesDir (unlike CreateWorkspaceRoot).
+func ensureWorkspaceRoot(rootPath string, config Config) error {
+	metaPath := filepath.Join(rootPath, workspaceRootMetaDirName, workspaceRootMetaFile)
+	if _, err := os.Stat(metaPath); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Join(rootPath, workspaceRootMetaDirName), 0755); err != nil {
+		return err
+	}
+	meta := WorkspaceRootMetadata{WorktreeSubdir: config.WorktreeSubdir}
+	return writeMetadataFile(metaPath, meta)
+}
+
 func writeMetadataFile(path string, data any) error {
 
 	var buf bytes.Buffer
@@ -142,6 +156,10 @@ func CreateWorkspace(name string, config Config) (Workspace, error) {
 
 	err := validateWorkspaceName(name)
 	if err != nil {
+		return Workspace{}, err
+	}
+
+	if err := ensureWorkspaceRoot(config.WorkspacesDir, config); err != nil {
 		return Workspace{}, err
 	}
 
