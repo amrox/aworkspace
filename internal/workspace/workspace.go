@@ -249,7 +249,7 @@ func existingWorkspaceNames(config Config) ([]string, error) {
 
 	var names []string
 	for _, e := range entries {
-		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") && e.Name() != archiveDirName {
 			names = append(names, e.Name())
 		}
 	}
