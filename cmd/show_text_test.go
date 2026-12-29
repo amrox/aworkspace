@@ -25,7 +25,7 @@ func TestShowTextLayouts(t *testing.T) {
 		},
 	}
 
-	render := func(t *testing.T, options showTextOptions) string {
+	render := func(t *testing.T, options textOptions) string {
 		t.Helper()
 		var out bytes.Buffer
 		if err := writeShowText(&out, report, options); err != nil {
@@ -35,7 +35,7 @@ func TestShowTextLayouts(t *testing.T) {
 	}
 
 	t.Run("plain table", func(t *testing.T) {
-		out := render(t, showTextOptions{width: 88})
+		out := render(t, textOptions{width: 88})
 		if strings.ContainsAny(out, "\x1b│─✓") {
 			t.Fatalf("expected plain text: %q", out)
 		}
@@ -73,7 +73,7 @@ func TestShowTextLayouts(t *testing.T) {
 	})
 
 	t.Run("color table", func(t *testing.T) {
-		out := render(t, showTextOptions{width: 88, color: true})
+		out := render(t, textOptions{width: 88, color: true})
 		for _, label := range []string{"\x1b[32m✓ clean", "\x1b[33m! dirty", "\x1b[1;31m2 orphan commits"} {
 			if !strings.Contains(out, label) {
 				t.Errorf("missing styled label %q in %q", label, out)
@@ -88,7 +88,7 @@ func TestShowTextLayouts(t *testing.T) {
 	})
 
 	t.Run("narrow layout", func(t *testing.T) {
-		out := render(t, showTextOptions{width: 42})
+		out := render(t, textOptions{width: 42})
 		if strings.Contains(out, "WORKTREE") || !strings.Contains(out, "\napi\n  code/api\n") ||
 			!strings.Contains(out, "24c0a11 (no branch)\n    dirty, 2 orphan commits") ||
 			!strings.Contains(out, "\ndocs\n  no registered worktree\n") {
