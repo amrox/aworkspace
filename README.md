@@ -82,6 +82,11 @@ Show details about a workspace (repos and their URLs). Infers workspace from cur
 **Options:**
 
 - `-C, --dir <path>` — Run as if started in this directory
+- `-o, --output <text|json>` — Output format (default: `text`)
+
+JSON provides a `workspace` object and a `repos` array with configured URLs and
+worktrees. Worktree paths are relative to the workspace. Commit IDs are full,
+`branch` is `null` for a detached checkout, and empty lists are `[]`.
 
 ### `aworkspace add-repo <url>`
 
