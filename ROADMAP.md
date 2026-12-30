@@ -131,6 +131,64 @@ Related rule: **worktrees live in a dedicated, non-empty subdir** (name configur
 
 **Deferred (the stale generated-guidance problem):** `new` writes `CLAUDE.md` once and never again, and the file is also user-editable, so the tool can never safely refresh it. Preferred fix when it bites again: split ownership — a tool-owned, re-rendered `AWORKSPACE.md` (refreshed by single-workspace commands, never by `list`/`cd`/completion), a user-owned `CLAUDE.md` stub that imports it, and a `doctor --fix` that migrates formats and swaps unmodified old `CLAUDE.md` files (matched by past-template hash) for the stub. Rendering the guide from metadata is also where per-repo roles and the configurable worktree subdir would surface.
 
+### Running agents in sbx (Docker Sandboxes)
+
+**Goal:** keep agent harnesses (Claude, Codex) off the host without giving up the workspace layout. This is lightweight sandboxing for convenience, not hardening. Worked end to end on 2026-12-30 with sbx v0.57.0: `git status` in every worktree, and `git fetch`.
+
+**What it takes — no aworkspace changes:**
+
+1. **Mount the workspace and all of `bares_dir`.** A worktree's `.git` file points into its bare, so mounting only the workspace leaves every checkout broken (`not a git repository`). sbx mounts at the same absolute path as the host, so both absolute and relative worktree links resolve.
+2. **Git 2.48+ in the sandbox, if any worktree is relative.** Relative links (`worktree.useRelativePaths`) are what make worktrees usable in devcontainers, which mount at a different path. But one relative worktree sets `extensions.relativeWorktrees` on the bare, and older git then refuses *every* worktree of it (`unknown repository extension`). The sbx image is Debian trixie with git 2.47.3. Fix the sandbox's git, not the host's config.
+
+The newer git comes from a small **kit mixin**, `~/.config/sbx-kits/modern-git/modern-git.yaml`:
+
+```yaml
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Modern git
+description: Git from Debian backports, for relative worktrees (2.48+)
+provides: ["modern-git"]
+version: "1.0.0"
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow: [deb.debian.org]
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Install git from trixie-backports
+          user: "0"
+          env: [HTTP_PROXY, HTTPS_PROXY, http_proxy, https_proxy]
+          command: |
+            set -eu
+            list=/etc/apt/sources.list.d/backports.list
+            echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.pgp] http://deb.debian.org/debian trixie-backports main' > "$list"
+            apt-get update -o Dir::Etc::sourcelist="$list" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -t trixie-backports git
+            git --version
+```
+
+Launched from the workspace root:
+
+```bash
+alias sbxc='sbx run claude --kit ~/.config/sbx-kits/modern-git . ~/.local/share/aworkspace/repos'
+```
+
+**Gotchas:**
+
+- **Name the kit file `<dir>/<dir>.yaml`.** As `spec.yml`, sbx read it with the v2 parser and failed with `field capabilities not found in type spec.SpecFile`.
+- **Kits and mounts are set when a sandbox is created.** An existing sandbox won't pick them up; use a new `--name`.
+- **`sbx --clone` doesn't fit workspaces.** The primary directory must be a git repo, linked worktrees are rejected, and extra directories are never cloned.
+- **Never run `git worktree prune` in a sandbox.** Only one workspace is mounted, so other workspaces' worktrees look deleted and their registrations would be dropped.
+
+**Consequence for `aworkspace prune`:** the same partial view applies to our own GC. Inside a sandbox, bares used only by unmounted workspaces look unreferenced, so `prune` must not treat "no workspace found" as proof there. Needs an answer before `prune` ships.
+
+**Accepted tradeoff:** the agent can read and write every bare, not just this workspace's. Mounting only the needed bares is tighter, but `add-repo` would then mean recreating the sandbox.
+
 ## Workspace Lifecycle: rm, archive, prune
 
 Design from the 2026-05-29 brainstorm. This is the model behind `rm`/`prune` (see 0.1–0.2 below) and the archive concept.
@@ -417,6 +475,11 @@ The main flow works end to end (`new`, `add-repo`, `show`, `list`, `remove-repo`
 - [ ] `aworkspace reset` — reset workspace to clean state
 - [ ] Bookmarks for common git hosts
 - [ ] `new --from <workspace>` — seed a new workspace from a live, archived or template workspace (seeded copy, no link). See "Seeding: `new --from`" above.
+- [ ] **Document sbx usage** — README section beside "Relative Paths for Devcontainers": the two mounts, the git 2.48+ requirement, the `modern-git` kit, the gotchas. See "Running agents in sbx" in Design Notes.
+  - [ ] Add to the devcontainers section: relative worktrees need git 2.48+ everywhere the bare is opened, and the bares must be mounted too
+  - [ ] Decide where the kit lives (this repo, dotfiles, or just a README snippet)
+  - [ ] Try it with Codex (should be the same command, if its image is also trixie)
+- [ ] **Sandbox warning in generated `CLAUDE.md`** — tell agents not to run `git worktree prune`
 - [ ] **Configurable `CLAUDE.md` generation** — Config option to disable auto-creation of `CLAUDE.md`
 - [ ] **Verbosity levels** — Default (friendly short output), `--quiet` (silent), `--verbose` (include git command output)
 - [ ] **Workspace templates** — User-defined templates for `new` command (scaffolding, standard files, custom CLAUDE.md). Largely covered by `new --from` (a template is a workspace you seed from); keep only what that doesn't cover.
@@ -439,6 +502,9 @@ The main flow works end to end (`new`, `add-repo`, `show`, `list`, `remove-repo`
 ## Future
 
 - Web dashboard for session management
+- **sbx helpers** (doubtful — an alias covers it today). Only worth it if the alias becomes annoying. See "Running agents in sbx" in Design Notes.
+  - `aworkspace mounts` — print the paths a workspace needs (root + bares), for any sandbox tool. Only useful if mounting all of `bares_dir` stops being acceptable.
+  - `doctor` check: git older than 2.48 with relative worktrees present
 - Agent orchestration integration
 - Workspace templates
 - Workspace sharing/export
